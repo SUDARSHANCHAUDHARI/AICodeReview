@@ -24,7 +24,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --project)
-      project_dir="${2:-}"
+      project_dir="${2:?$1 needs a value}"
       shift 2
       ;;
     --help|-h)

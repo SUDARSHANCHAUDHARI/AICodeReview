@@ -6,6 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 SECTION_START="# >>> AICodeReview START <<<"
 SECTION_END="# >>> AICodeReview END <<<"
+MARKER=".aicodereview"
 
 skills=(
   "code-review"
@@ -77,11 +78,11 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --agent)
-      agent="${2:-}"
+      agent="${2:?$1 needs a value}"
       shift 2
       ;;
     --project)
-      project_dir="${2:-}"
+      project_dir="${2:?$1 needs a value}"
       shift 2
       ;;
     --dry-run)
@@ -128,6 +129,13 @@ install_global() {
       continue
     fi
 
+    # Never delete a same-named skill we did not install: needs our marker, or
+    # (pre-marker installs) a SKILL.md byte-identical to ours.
+    if [[ -e "$dest" && ! -f "$dest/$MARKER" ]] && ! cmp -s "$dest/SKILL.md" "$src/SKILL.md"; then
+      echo "Warning: skipping $skill ($label); $dest was not installed by AICodeReview (no $MARKER marker, SKILL.md differs). Remove it yourself to replace it." >&2
+      continue
+    fi
+
     if [[ "$dry_run" == true ]]; then
       echo "Would install $skill -> $dest"
       continue
@@ -135,6 +143,7 @@ install_global() {
 
     [[ -e "$dest" ]] && rm -rf "$dest"
     cp -R "$src" "$dest"
+    touch "$dest/$MARKER"
     echo "Installed $skill -> $dest"
   done
 }
