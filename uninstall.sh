@@ -4,6 +4,8 @@ set -euo pipefail
 
 SECTION_START="# >>> AICodeReview START <<<"
 SECTION_END="# >>> AICodeReview END <<<"
+MARKER=".aicodereview"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 skills=(
   "code-review"
@@ -72,11 +74,11 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --agent)
-      agent="${2:-}"
+      agent="${2:?$1 needs a value}"
       shift 2
       ;;
     --project)
-      project_dir="${2:-}"
+      project_dir="${2:?$1 needs a value}"
       shift 2
       ;;
     --dry-run)
@@ -109,6 +111,13 @@ remove_global() {
       continue
     fi
 
+    # Never delete a same-named skill we did not install: needs our marker, or
+    # (pre-marker installs) a SKILL.md byte-identical to ours.
+    if [[ ! -f "$dest/$MARKER" ]] && ! cmp -s "$dest/SKILL.md" "$ROOT_DIR/skills/$skill/SKILL.md"; then
+      echo "Warning: skipping $dest; not installed by AICodeReview (no $MARKER marker, SKILL.md differs). Remove it yourself if it is ours." >&2
+      continue
+    fi
+
     if [[ "$dry_run" == true ]]; then
       echo "Would remove $dest"
     else
@@ -126,6 +135,12 @@ remove_cursor() {
 
     if [[ ! -e "$dest" ]]; then
       echo "Not installed: $skill (cursor)"
+      continue
+    fi
+
+    # Never delete a same-named rule we did not install: must match our file.
+    if ! cmp -s "$dest" "$ROOT_DIR/skills/$skill/agents/cursor.mdc"; then
+      echo "Warning: skipping $dest; differs from AICodeReview's copy. Remove it yourself if it is ours." >&2
       continue
     fi
 
